@@ -1,0 +1,64 @@
+# Raycasting Storeys: multi-level 3D for MakeCode Arcade
+
+A fork of [The-Code-Zone/Raycasting-pxt-extension](https://github.com/The-Code-Zone/Raycasting-pxt-extension), which is itself AqeeAqee's [pxt-raycasting](https://github.com/AqeeAqee/pxt-raycasting) with neintoes' ceilings and MrFranko's floors. This fork adds **stacked tilemaps (storeys)**: stairs, balconies, holes, atriums and rooftops, like GoldenEye-era shooters, instead of one flat level.
+
+![Facility test game screenshots](docs/facility-screenshots.png)
+
+## Use as an extension
+In MakeCode Arcade, open **Extensions** and paste `https://github.com/LoneMonarch/pxt-raycasting-storeys`. To open the test game, use **Import → Import URL** with the same link.
+
+## Test game
+The included `main.ts` is a test game called *Facility*. It has three storeys: a ground floor with an atrium, a first floor with a balcony, and a roof under the open sky. There are guards on every floor. Up/Down walk, Left/Right turn, A shoots, B jumps. Your goal is the briefcase on the roof.
+
+## How it works
+- **Storey 0** is your normal scene tilemap. Add more with **set storey 1 to [tilemap]**, **set storey 2 to [tilemap]** and so on. Each storey is one wall-height (16 px) above the last, and every storey must be the same size.
+- On each storey:
+  - **Wall tiles** are full-height walls.
+  - **Floor tiles** are floors.
+  - **Hole tiles** (set with **set tile as hole**) have no floor, so you can see and fall through them.
+- **Stairs:** give 3 different tiles floor heights of 4, 8 and 12 with **set tile floor height**, and put them in a row. Put holes on the storey above them. The step after the top stair is a floor tile on the next storey.
+- **Low blocks** (crates, railings, parapets): give a tile a floor height above the max step height (6). You can see over it but you can't walk onto it.
+- **Ceilings:** a floor tile's underside is the ceiling of the room below it. Choose its image with **set tile underside**.
+- The **set ceiling as [tilemap]** block from the original extension still works. It puts a roof over the top storey; without it you see the sky (the scene background).
+
+## New blocks (3D Render → Storeys)
+| Block | JavaScript |
+|---|---|
+| set storey `n` to `tilemap` | `Render.setStoreyTilemap(1, tilemap\`level2\`)` |
+| set tile `t` floor height to `h` | `Render.setTileFloorHeight(assets.tile\`step1\`, 4)` |
+| set tile `t` as hole | `Render.setTileHole(assets.tile\`hole\`)` |
+| set tile `t` underside to `img` | `Render.setTileUnderside(assets.tile\`carpet\`, assets.tile\`ceiling\`)` |
+| put `sprite` on storey `n` | `Render.setSpriteStorey(guard, 1)` |
+| storey of `sprite` | `Render.getSpriteStorey(mySprite)` |
+| floor height under `sprite` | `Render.getSpriteFloorZ(mySprite)` |
+| on `sprite` moved to storey `storey` | `Render.onStoreyChanged((sprite, storey) => {})` |
+| on storey `n` set `location` to `tile` (wall) | `Render.setStoreyTileAt(1, loc, tile, true)` |
+| refresh storeys | `Render.refreshStoreys()` |
+| set fast mode | `Render.setFastMode(true)` |
+| set side shading colours | `Render.setSideShade([...16 colours])` |
+| set/get attribute: pitch, eye height, max step height | `Render.setAttribute(Render.attribute.pitch, 20)` |
+
+## How sprites and collision behave
+- Every sprite has a floor height. Sprites walk up steps up to the max step height, fall off ledges and drop through holes.
+- New sprites start at the same height as "myself". Use **put sprite on storey** for sprites that start on other floors.
+- Walls are handled by the extension per storey, not by Arcade's tilemap walls. The extension turns on `GhostThroughWalls` for every sprite it manages, and handles `BounceOnWall` and `DestroyOnWall` itself, so `on hit wall` events don't fire.
+- Overlap events still happen in 2D, so a sprite upstairs "overlaps" one directly below it. Check **is sprites overlapping in Z** inside overlap events, as the test game does.
+- Projectiles made with `createProjectileFromSprite` auto-destroy when they leave the 2D camera area, about 5 tiles away. Use `sprites.create` + `setVelocity` + `lifespan` instead, as the test game does.
+
+## Performance
+Measured in a headless Chrome simulator on a 2-core cloud machine; a normal PC will probably be faster.
+- Full resolution takes about 45–60 ms per frame in open multi-storey views.
+- **Fast mode** (half horizontal resolution) takes about 25–30 ms per frame.
+- The original single-storey extension takes about 10 ms, but it has no ceilings or storeys.
+- Turn on fast mode for handhelds. Smaller maps and fewer open views across many cells also help.
+- `Render.raycastingRender.renderMs` shows how long the last frame took to draw.
+
+## Also fixed from the Code Zone fork
+- The **set/get Sprite Z attribute** blocks are no longer 256× off (the upstream fix had been undone).
+- The **set sprite with animations** block is back.
+
+## Known limits
+- Particle effects (`startEffect`, `destroy(effect)`) draw as large blocks in 3D. This was already the case in the original extension.
+- The 2D tilemap view only shows storey 0.
+- Tile textures should be 16×16 (any power of two works; other sizes are slower).
+- A storey is always one tile tall: 16 px, or 16 × `wallZScale`.

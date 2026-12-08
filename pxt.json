@@ -1,0 +1,55 @@
+{
+    "name": "pxt-raycasting-storeys",
+    "version": "0.4.0",
+    "description": "Raycasting 3D render with stacked storeys, stairs, holes and per-tile floor heights. Fork of The-Code-Zone/Raycasting-pxt-extension.",
+    "dependencies": {
+        "device": "*"
+    },
+    "files": [
+        "README.md",
+        "storeys.ts",
+        "render_raycasting.ts",
+        "render_blocks.ts",
+        "animation.ts",
+        "docs/get-render-sprite-variable.md",
+        "docs/get-render-sprite-instance.md",
+        "docs/create-animations.md",
+        "docs/set-sprite-animations.md",
+        "docs/toggle-view-mode.md",
+        "docs/is-view-mode.md",
+        "docs/set-view-mode.md",
+        "docs/get-attribute.md",
+        "docs/set-attribute.md",
+        "docs/get-default-fov.md",
+        "docs/set-view-angle-in-degree.md",
+        "docs/set-view-angle.md",
+        "docs/set-z-offset.md",
+        "docs/is-sprites-overlap-z.md",
+        "docs/jump-with-height-and-duration.md",
+        "docs/jump.md",
+        "docs/move.md",
+        "docs/move-with-controller.md",
+        "docs/takeover-scene-sprites.md",
+        "docs/register-on-sprite-direction-update-handler.md",
+        "docs/get-sprite-attribute.md",
+        "docs/set-sprite-attribute.md",
+        "docs/set-storey-tilemap.md",
+        "docs/set-tile-floor-height.md",
+        "docs/set-tile-hole.md",
+        "docs/set-tile-underside.md",
+        "docs/set-sprite-storey.md",
+        "docs/get-sprite-storey.md",
+        "docs/get-sprite-floor-z.md",
+        "docs/on-storey-changed.md",
+        "docs/set-storey-tile-at.md",
+        "docs/refresh-storeys.md",
+        "docs/set-fast-mode.md"
+    ],
+    "testFiles": [
+        "main.ts"
+    ],
+    "supportedTargets": [
+        "arcade"
+    ],
+    "preferredEditor": "tsprj"
+}
