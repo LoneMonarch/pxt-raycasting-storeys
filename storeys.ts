@@ -207,7 +207,9 @@ namespace Render {
                     const under = (p && p.underside) ? p.underside : img
                     let thick = 0
                     if (s > 0) {
-                        thick = (p && p.thickness !== undefined) ? p.thickness : this.slabThickness
+                        if (p && p.thickness !== undefined) thick = p.thickness
+                        else if (this.bordersStairwell(s, c, r, lookups)) thick = 0 // top stair meets the floor cleanly
+                        else thick = this.slabThickness
                         if (thick > H - 1) thick = H - 1
                         if (thick < 0) thick = 0
                     }
@@ -254,6 +256,26 @@ namespace Render {
             return out
         }
 
+        /** Is a storey-s floor tile next to an open stairwell (a hole with a raised floor below it)? */
+        protected bordersStairwell(s: number, c: number, r: number, lookups: StoreyTileProps[][]): boolean {
+            const m = this.storeys[s], below = this.storeys[s - 1]
+            if (!m || !below) return false
+            for (let i = 0; i < 4; i++) {
+                const nc = c + (i == 0 ? 1 : i == 1 ? -1 : 0)
+                const nr = r + (i == 2 ? 1 : i == 3 ? -1 : 0)
+                if (nc < 0 || nr < 0 || nc >= this.cols || nr >= this.rows) continue
+                if (m.isWall(nc, nr)) continue
+                const t = m.getTile(nc, nr)
+                const p = lookups[s][t]
+                const open = t == 0 || !m.getTileImage(t) || (p && p.hole)
+                if (!open) continue
+                if (below.isWall(nc, nr)) continue
+                const pb = lookups[s - 1][below.getTile(nc, nr)]
+                if (pb && pb.floorHeight > 0) return true
+            }
+            return false
+        }
+
         /** Solid spans of a map cell, or undefined outside the map. */
         spansAt(c: number, r: number): SolidSpan[] {
             if (c < 0 || r < 0 || c >= this.cols || r >= this.rows) return undefined
@@ -283,7 +305,11 @@ namespace Render {
                 const g0 = spans[i].b
                 const g1 = i + 1 < spans.length ? spans[i + 1].a : Z_INF
                 if (g0 > baseZ + maxStep) break
-                if (g1 >= Math.max(g0, baseZ) + clearance) best = g0
+                // stepping down a small step: you end up standing on g0, so measure headroom from there
+                // (measuring from the higher spot you're leaving made the last stair step impossible
+                // to walk down under a thick slab)
+                const stand = (g0 < baseZ && baseZ - g0 <= maxStep) ? g0 : Math.max(g0, baseZ)
+                if (g1 >= stand + clearance) best = g0
             }
             return best
         }
