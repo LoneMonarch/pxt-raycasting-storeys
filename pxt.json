@@ -1,6 +1,6 @@
 {
     "name": "pxt-raycasting-storeys",
-    "version": "0.5.1",
+    "version": "0.6.0",
     "description": "Raycasting 3D render with stacked storeys, stairs, holes and per-tile floor heights. Fork of The-Code-Zone/Raycasting-pxt-extension.",
     "dependencies": {
         "device": "*"
@@ -8,6 +8,7 @@
     "files": [
         "README.md",
         "storeys.ts",
+        "dynamic.ts",
         "render_raycasting.ts",
         "render_blocks.ts",
         "animation.ts",
@@ -46,7 +47,15 @@
         "docs/on-storey-changed.md",
         "docs/set-storey-tile-at.md",
         "docs/refresh-storeys.md",
-        "docs/set-fast-mode.md"
+        "docs/set-fast-mode.md",
+        "docs/make-door.md",
+        "docs/set-door-open.md",
+        "docs/is-door-open.md",
+        "docs/set-door-frame.md",
+        "docs/push-wall.md",
+        "docs/make-lift.md",
+        "docs/move-lift.md",
+        "docs/is-lift-up.md"
     ],
     "testFiles": [
         "main.ts"
