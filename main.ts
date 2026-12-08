@@ -1,7 +1,8 @@
 // "Facility" - test game for the Storeys raycasting extension.
 // Three storeys: ground floor with an open atrium, a first floor with a balcony
 // that looks down into the atrium, and a rooftop open to the sky.
-// Up/Down walk, Left/Right turn, A shoot, B jump.
+// Up/Down walk, Left/Right turn, A shoot, B jump. Doors open as you near them, the lift
+// by the stairs toggles when you step on it, and one wall in the west room hides a secret.
 // Goal: reach the roof and grab the briefcase. Guards on every floor shoot back.
 
 namespace SpriteKind {
@@ -99,13 +100,13 @@ const ground = buildMap([
     "#......#.......#",
     "#..c...#...c...#",
     "#......#.......#",
-    "#......###.#####",
+    "#......#########",
     "#..............#",
     "#..............#",
     "#..............#",
     "#..............#",
     "#.............1#",
-    "####.#####....2#",
+    "##########....2#",
     "#.........#...3#",
     "#.........#....#",
     "#..c......#....#",
@@ -123,7 +124,7 @@ const first = buildMap([
     "#......#.......#",
     "#...rrrrrr.....#",
     "#...roooor.....#",
-    "#...roooor.....#",
+    "#...roooor...o.#",
     "#...roooor.....#",
     "#.3.rrrrrr....o#",
     "#.2...........o#",
@@ -184,6 +185,17 @@ Render.setTileEdge(floorUpper, slabEdge)
 Render.setTileEdge(floorRoof, slabEdge)
 Render.setTileThickness(rail, 2)          // the balcony rail's base is a thinner lip
 Render.setSideShade([0, 13, 12, 2, 14, 4, 8, 6, 12, 8, 12, 12, 15, 14, 15, 15])
+
+// ---------------------------------------------------------------- doors, a secret wall and a lift
+const doorFrame = tex(12, img => { img.drawLine(0, 0, 0, T - 1, 11); img.drawLine(T - 1, 0, T - 1, T - 1, 11) })
+Render.setDoorFrame(doorFrame)
+const officeDoor = tiles.getTileLocation(10, 5)   // slides open into the north-east office
+const vaultDoor = tiles.getTileLocation(4, 11)    // sinks into the floor, south-west room
+Render.makeDoor(officeDoor, 0, Render.DoorStyle.Slide, 0.5)
+Render.makeDoor(vaultDoor, 0, Render.DoorStyle.Sink, 0.8)
+const secretWall = tiles.getTileLocation(7, 2)    // walk up to it from the west and it slides away
+const liftSpot = tiles.getTileLocation(13, 7)     // ground floor up to floor 1 (hole above)
+Render.makeLift(liftSpot, 0, 0, 16, 2)
 
 // ---------------------------------------------------------------- player
 const me = Render.getRenderSpriteVariable()
@@ -329,6 +341,27 @@ sprites.onOverlap(SpriteKind.Player, SpriteKind.Goal, function (player, goal) {
     goal.destroy()
     info.changeScoreBy(500)
     game.gameOver(true)
+})
+
+// doors open when you come near; the lift goes up or down each time you step onto it
+let lastCol = -1, lastRow = -1
+let secretFound = false
+game.onUpdate(function () {
+    const col = Math.floor(me.x / T), row = Math.floor(me.y / T)
+    const storey = Render.getSpriteStorey(me)
+    for (const d of [officeDoor, vaultDoor]) {
+        const near = storey == 0 && Math.abs(col - d.column) + Math.abs(row - d.row) <= 1
+        if (near != Render.isDoorOpen(d, 0)) Render.setDoorOpen(d, 0, near)
+    }
+    if (!secretFound && storey == 0 && col == secretWall.column - 1 && row == secretWall.row) {
+        secretFound = Render.pushWall(secretWall, 0, Render.WallDirection.East, 2, 0.6)
+        if (secretFound) music.magicWand.play()
+    }
+    if ((col != lastCol || row != lastRow) && col == liftSpot.column && row == liftSpot.row) {
+        Render.moveLift(liftSpot, 0, Render.isLiftUp(liftSpot, 0) ? Render.LiftPosition.Down : Render.LiftPosition.Up)
+    }
+    lastCol = col
+    lastRow = row
 })
 
 Render.onStoreyChanged(function (sprite, storey) {

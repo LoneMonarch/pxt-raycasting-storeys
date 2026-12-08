@@ -711,6 +711,136 @@ namespace Render {
     }
 
     /**
+     * Turn the wall tile at a location into a door. Doors start closed.
+     * Sliding doors move sideways like in classic 3D shooters; the other styles go up into the
+     * ceiling or down into the floor.
+     */
+    //% blockId=rcRender_makeDoor
+    //% block="make door at $location=mapgettile on storey $storey||style $style seconds to open $seconds"
+    //% storey.min=0 storey.max=7 storey.defl=0
+    //% seconds.defl=0.6
+    //% group="Doors and lifts"
+    //% weight=60
+    //% help=github:pxt-raycasting/docs/make-door
+    export function makeDoor(location: tiles.Location, storey: number, style?: DoorStyle, seconds?: number) {
+        if (!location) return
+        if (style === undefined) style = DoorStyle.Slide
+        if (seconds === undefined) seconds = 0.6
+        raycastingRender.world.addDoor(storey | 0, location.column, location.row, style, Math.max(0, seconds))
+    }
+
+    /**
+     * Open or close a door made with "make door".
+     */
+    //% blockId=rcRender_setDoorOpen
+    //% block="set door at $location=mapgettile on storey $storey open $open"
+    //% storey.min=0 storey.max=7 storey.defl=0
+    //% open.shadow=toggleOnOff open.defl=true
+    //% group="Doors and lifts"
+    //% weight=59
+    //% help=github:pxt-raycasting/docs/set-door-open
+    export function setDoorOpen(location: tiles.Location, storey: number, open: boolean) {
+        if (!location) return
+        const d = raycastingRender.world.findDynamic(storey | 0, location.column, location.row)
+        if (d && d.kind == DYN_DOOR) d.target = open ? 1 : 0
+    }
+
+    /**
+     * Is a door open (or opening)?
+     */
+    //% blockId=rcRender_isDoorOpen
+    //% block="door at $location=mapgettile on storey $storey is open"
+    //% storey.min=0 storey.max=7 storey.defl=0
+    //% group="Doors and lifts"
+    //% weight=58
+    //% help=github:pxt-raycasting/docs/is-door-open
+    export function isDoorOpen(location: tiles.Location, storey: number): boolean {
+        if (!location) return false
+        const d = raycastingRender.world.findDynamic(storey | 0, location.column, location.row)
+        return !!d && d.kind == DYN_DOOR && d.target > 0.5
+    }
+
+    /**
+     * Texture for the walls either side of a sliding door (its frame).
+     * Applies to doors made after this block.
+     */
+    //% blockId=rcRender_setDoorFrame
+    //% block="set door frame texture $frame=screen_image_picker"
+    //% group="Doors and lifts"
+    //% weight=57
+    //% help=github:pxt-raycasting/docs/set-door-frame
+    export function setDoorFrame(frame: Image) {
+        raycastingRender.world.doorJamb = frame
+    }
+
+    /**
+     * Slide the wall tile at a location along the floor, like a secret wall.
+     * It stops early at another wall. It becomes an ordinary wall where it stops.
+     */
+    //% blockId=rcRender_pushWall
+    //% block="push wall at $location=mapgettile on storey $storey $direction by $tiles tiles||seconds per tile $seconds"
+    //% storey.min=0 storey.max=7 storey.defl=0
+    //% tiles.min=1 tiles.defl=2
+    //% seconds.defl=0.5
+    //% group="Doors and lifts"
+    //% weight=56
+    //% help=github:pxt-raycasting/docs/push-wall
+    export function pushWall(location: tiles.Location, storey: number, direction: WallDirection, tiles: number, seconds?: number): boolean {
+        if (!location) return false
+        if (seconds === undefined) seconds = 0.5
+        return raycastingRender.world.pushWall(storey | 0, location.column, location.row, direction, Math.max(1, tiles | 0), Math.max(0, seconds))
+    }
+
+    /**
+     * Make the floor tile at a location into a lift that moves between two floor heights
+     * (in pixels above the storey's floor; one storey is 16). Lifts start down.
+     * To ride up to the storey above, put a hole tile above the lift.
+     */
+    //% blockId=rcRender_makeLift
+    //% block="make lift at $location=mapgettile on storey $storey from height $low to $high||seconds $seconds"
+    //% storey.min=0 storey.max=7 storey.defl=0
+    //% low.defl=0 high.defl=16
+    //% seconds.defl=2
+    //% group="Doors and lifts"
+    //% weight=55
+    //% help=github:pxt-raycasting/docs/make-lift
+    export function makeLift(location: tiles.Location, storey: number, low: number, high: number, seconds?: number) {
+        if (!location) return
+        if (seconds === undefined) seconds = 2
+        raycastingRender.world.addLift(storey | 0, location.column, location.row, low, high, Math.max(0, seconds))
+    }
+
+    /**
+     * Send a lift up or down. Anything standing on it rides along.
+     */
+    //% blockId=rcRender_moveLift
+    //% block="move lift at $location=mapgettile on storey $storey $position"
+    //% storey.min=0 storey.max=7 storey.defl=0
+    //% group="Doors and lifts"
+    //% weight=54
+    //% help=github:pxt-raycasting/docs/move-lift
+    export function moveLift(location: tiles.Location, storey: number, position: LiftPosition) {
+        if (!location) return
+        const d = raycastingRender.world.findDynamic(storey | 0, location.column, location.row)
+        if (d && d.kind == DYN_LIFT) d.target = position == LiftPosition.Up ? 1 : 0
+    }
+
+    /**
+     * Is a lift at the top (or heading there)?
+     */
+    //% blockId=rcRender_isLiftUp
+    //% block="lift at $location=mapgettile on storey $storey is up"
+    //% storey.min=0 storey.max=7 storey.defl=0
+    //% group="Doors and lifts"
+    //% weight=53
+    //% help=github:pxt-raycasting/docs/is-lift-up
+    export function isLiftUp(location: tiles.Location, storey: number): boolean {
+        if (!location) return false
+        const d = raycastingRender.world.findDynamic(storey | 0, location.column, location.row)
+        return !!d && d.kind == DYN_LIFT && d.target > 0.5
+    }
+
+    /**
      * Darken faces seen from one side, to make corners easier to see.
      * Give a list of 16 colours: entry n is the colour used instead of colour n.
      */

@@ -20,6 +20,7 @@ The included `main.ts` is a test game called *Facility*. It has three storeys: a
 - **Low blocks** (crates, railings, parapets): give a tile a floor height above the max step height (6). You can see over it but you can't walk onto it.
 - **Ceilings:** a floor tile's underside is the ceiling of the room below it. Choose its image with **set tile underside**.
 - **Thick floors:** upper-storey floors are solid slabs (3 px by default) that hang down into the storey below, so balcony edges and atrium openings show a real slab edge. Set the thickness with **set floor thickness** or per tile with **set tile floor thickness**, and the edge image with **set tile edge**. Undersides and edges are drawn darker (**set underside shading colours** changes or turns this off).
+- **Doors, secret walls and lifts** (3D Render → Doors and lifts): turn a wall tile into a door that slides sideways, rises or sinks; slide a wall along the floor like a secret passage; or make a floor tile a lift that carries sprites up to the next storey.
 - The **set ceiling as [tilemap]** block from the original extension still works. It puts a roof over the top storey; without it you see the sky (the scene background).
 
 ## New blocks (3D Render → Storeys)
@@ -41,6 +42,14 @@ The included `main.ts` is a test game called *Facility*. It has three storeys: a
 | set fast mode | `Render.setFastMode(true)` |
 | set side shading colours | `Render.setSideShade([...16 colours])` |
 | set underside shading colours | `Render.setUndersideShade([...16 colours])` |
+| make door at `loc` on storey `n` (style, seconds) | `Render.makeDoor(loc, 0, Render.DoorStyle.Slide, 0.6)` |
+| set door at `loc` on storey `n` open `on` | `Render.setDoorOpen(loc, 0, true)` |
+| door at `loc` on storey `n` is open | `Render.isDoorOpen(loc, 0)` |
+| set door frame texture `img` | `Render.setDoorFrame(assets.tile\`frame\`)` |
+| push wall at `loc` on storey `n` `direction` by `tiles` | `Render.pushWall(loc, 0, Render.WallDirection.East, 2)` |
+| make lift at `loc` on storey `n` from height `a` to `b` | `Render.makeLift(loc, 0, 0, 16, 2)` |
+| move lift at `loc` on storey `n` up/down | `Render.moveLift(loc, 0, Render.LiftPosition.Up)` |
+| lift at `loc` on storey `n` is up | `Render.isLiftUp(loc, 0)` |
 | set/get attribute: pitch, eye height, max step height | `Render.setAttribute(Render.attribute.pitch, 20)` |
 
 ## How sprites and collision behave
@@ -57,6 +66,12 @@ Measured in a headless Chrome simulator on a 2-core cloud machine; a normal PC w
 - The original single-storey extension takes about 10 ms, but it has no ceilings or storeys.
 - Turn on fast mode for handhelds. Smaller maps and fewer open views across many cells also help.
 - `Render.raycastingRender.renderMs` shows how long the last frame took to draw.
+
+## Changes in 0.6.0
+- Doors: **make door** turns a wall tile into a door that slides sideways (with a door frame on the walls beside it), rises into the ceiling or sinks into the floor. Doors don't close on a sprite standing in the doorway.
+- Secret walls: **push wall** slides a wall tile along the floor and leaves it as a normal wall where it stops.
+- Lifts: **make lift** and **move lift** move a floor tile's height; sprites standing on it ride along. Put a hole above it to reach the next storey.
+- The Facility test game has a sliding door, a sinking door, a secret wall and a lift.
 
 ## Changes in 0.5.1
 - Fixed stairs after 0.5.0: you can walk back down again (the last step off the stairs checked headroom from the wrong height).

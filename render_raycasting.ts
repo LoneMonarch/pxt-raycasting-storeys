@@ -656,9 +656,75 @@ namespace Render {
             if (!this.world.cols) return
             this.takeoverSceneSprites()
             const dt = game.eventContext().deltaTime
+            this.updateDynamics(dt)
             this.resolveSprite(this.sprSelf, dt)
             for (const spr of this.sprites.slice()) {
                 if (spr && !(spr.flags & sprites.Flag.Destroyed)) this.resolveSprite(spr, dt)
+            }
+        }
+
+        /** Is a sprite (its footprint and body height) inside map cell c, r on a storey? */
+        protected spriteInCell(spr: Sprite, c: number, r: number, storey: number): boolean {
+            if (!spr || (spr.flags & sprites.Flag.Destroyed)) return false
+            const ts = this.tilemapScaleSize
+            const rad = this.radiusOf(spr)
+            if (spr.x + rad <= c * ts || spr.x - rad >= (c + 1) * ts) return false
+            if (spr.y + rad <= r * ts || spr.y - rad >= (r + 1) * ts) return false
+            const H = this.world.storeyHeight
+            const z = this.getBaseZ(spr)
+            return z + this.clearanceOf(spr) > storey * H && z < (storey + 1) * H
+        }
+
+        /** Move doors, push walls and lifts; carry sprites standing on lifts. */
+        protected updateDynamics(dt: number) {
+            const W = this.world
+            if (!W.dynamics.length) return
+            const H = W.storeyHeight
+            const ts = this.tilemapScaleSize
+            const all = this.sprites.slice()
+            all.push(this.sprSelf)
+            const lifts: DynamicCell[] = []
+            const tops: number[] = []
+            const riders: Sprite[] = []
+            const riderLift: number[] = []
+            for (const d of W.dynamics) {
+                d.held = false
+                if (d.kind == DYN_LIFT) {
+                    if (d.open == d.target) continue
+                    const top = d.storey * H + d.low + (d.high - d.low) * d.pos()
+                    lifts.push(d)
+                    tops.push(top)
+                    for (const spr of all) {
+                        if (!spr || (spr.flags & sprites.Flag.Destroyed)) continue
+                        if (Math.floor(spr.x / ts) != d.c || Math.floor(spr.y / ts) != d.r) continue
+                        if (Math.abs(this.getBaseZ(spr) - top) > 1) continue
+                        riders.push(spr)
+                        riderLift.push(lifts.length - 1)
+                    }
+                    continue
+                }
+                if (d.open == d.target) continue
+                // don't shut a door on someone, or push a wall into them
+                let c = d.c, r = d.r
+                if (d.kind == DYN_DOOR) {
+                    if (d.target > d.open) continue
+                } else {
+                    const ahead = Math.floor(d.pos() * d.dist) + 1
+                    if (ahead > d.dist) continue
+                    c += d.dx * ahead
+                    r += d.dy * ahead
+                }
+                for (const spr of all) {
+                    if (this.spriteInCell(spr, c, r, d.storey)) { d.held = true; break }
+                }
+            }
+            if (!W.updateDynamics(dt)) return
+            for (let i = 0; i < riders.length; i++) {
+                const d = lifts[riderLift[i]]
+                const top = d.storey * H + d.low + (d.high - d.low) * d.pos()
+                const spr = riders[i]
+                this.baseZ[spr.id] += top - tops[riderLift[i]]
+                this.baseVz[spr.id] = 0
             }
         }
 
@@ -814,7 +880,7 @@ namespace Render {
         }
 
         // Queue a vertical wall face between rows y0..y1, clipped to the open ranges of the column.
-        protected paintFace(y0: number, y1: number, tex: Image, texU: number, d: number, pz: number, hor: number, k: number, shade: boolean, x: number, partA: number, partB: number) {
+        protected paintFace(y0: number, y1: number, tex: Image, texU: number, d: number, pz: number, hor: number, k: number, shade: boolean, x: number, partA: number, partB: number, anchor: number) {
             const H = this.world.storeyHeight
             const th = tex.height
             let tx = (texU * tex.width) | 0
@@ -833,7 +899,7 @@ namespace Render {
                 let zTop = pz - (a - hor) * d / k
                 if (zTop > partB) zTop = partB
                 if (zTop < partA) zTop = partA
-                const bandTop = Math.ceil(partB / H - 0.001) * H
+                const bandTop = anchor !== undefined ? anchor : Math.ceil(partB / H - 0.001) * H
                 let tv = (bandTop - zTop) * th / H
                 if (tv < 0) tv = 0
                 if (tv > th - 0.001) tv = th - 0.001
@@ -919,6 +985,7 @@ namespace Render {
             const bgBuf = this.tmpBg
             const cells = W.cells, cols = W.cols, rows = W.rows
             const spT = this.spT, spB = this.spB, ord = this.ord
+            const planes = W.planes, doorAt = W.doorAt
             const step = this.columnWidth >= 2 ? 2 : 1
             this.segHor = hor
 
@@ -942,11 +1009,29 @@ namespace Render {
                 let dn = 0.0001
                 let side = -1
                 let first = true
+                let prevDoor: DynamicCell = undefined
                 for (let steps = 0; steps < this.maxRaySteps && this.spN > 0; steps++) {
                     const df = sideX < sideY ? sideX : sideY
                     if (mapX < 0 || mapY < 0 || mapX >= cols || mapY >= rows) break
-                    const spans = cells[mapY * cols + mapX]
+                    const ci = mapY * cols + mapX
+                    const spans = cells[ci]
                     const ns = spans.length
+                    const pls = planes.length ? planes[ci] : undefined
+                    // a door's frame: the walls on either side of the passage through a sliding door
+                    const jambDoor = prevDoor && prevDoor.jamb && side != prevDoor.axis ? prevDoor : undefined
+                    let facesDone = false
+                    if (pls) {
+                        // panels inside this cell: draw after the cell's near faces, before its floors
+                        if (!first && ns) {
+                            let texU0 = side == 0 ? posY + dn * rdy : posX + dn * rdx
+                            texU0 -= Math.floor(texU0)
+                            if ((side == 0 && rdx < 0) || (side == 1 && rdy > 0)) texU0 = 1 - texU0
+                            const kn0 = k / dn
+                            for (let i = 0; i < ns; i++) this.drawNearFaces(spans[i], texU0, dn, kn0, pz, hor, k, side == 1, x, jambDoor)
+                        }
+                        facesDone = true
+                        this.drawPlanes(pls, dn, df, posX, posY, rdx, rdy, pz, hor, k, x)
+                    }
                     if (ns) {
                         let texU = 0
                         if (!first) {
@@ -982,12 +1067,15 @@ namespace Render {
                             const ybf = bInf ? -1000 : hor - (spb - pz) * kf
                             const yan = aInf ? 1000 : hor - (spa - pz) * kn
                             const yaf = aInf ? 1000 : hor - (spa - pz) * kf
-                            if (!first) {
+                            if (!first && !facesDone) {
                                 for (const pt of sp.parts) {
                                     let y0 = hor - (pt.b - pz) * kn, y1 = hor - (pt.a - pz) * kn
                                     y0 = y0 <= 0 ? 0 : y0 >= SH ? SH : (y0 + 0.5) | 0
                                     y1 = y1 <= 0 ? 0 : y1 >= SH ? SH : (y1 + 0.5) | 0
-                                    if (y1 > y0) this.paintFace(y0, y1, pt.tex, texU, dn, pz, hor, k, side == 1, x, pt.a, pt.b)
+                                    if (y1 > y0) {
+                                        const jt = jambDoor && pt.a >= jambDoor.storey * H - 0.01 && pt.b <= (jambDoor.storey + 1) * H + 0.01 ? jambDoor.jamb : pt.tex
+                                        this.paintFace(y0, y1, jt, texU, dn, pz, hor, k, side == 1, x, pt.a, pt.b, pt.anchor)
+                                    }
                                 }
                             }
                             if (sp.b < pz && !aInf && sp.topCols || (aInf && sp.b < pz && sp.topCols)) {
@@ -1005,19 +1093,10 @@ namespace Render {
                                 let y1 = yaf <= 0 ? 0 : yaf >= SH ? SH : (yaf + 0.5) | 0
                                 if (y1 > y0) this.paintFlat(y0, y1, sp.a, sp.bottomCols, mapX, mapY, df, posX, posY, rdx, rdy, pz, hor, k, x)
                             }
-                            // remove [occT, occB) from the open ranges
-                            let m = 0
-                            const NT = this.tmpT, NB = this.tmpB
-                            for (let i = 0; i < this.spN; i++) {
-                                const t = spT[i], b = spB[i]
-                                if (occB <= t || occT >= b) { NT[m] = t; NB[m] = b; m++; continue }
-                                if (occT > t) { NT[m] = t; NB[m] = occT; m++ }
-                                if (occB < b) { NT[m] = occB; NB[m] = b; m++ }
-                            }
-                            for (let i = 0; i < m; i++) { spT[i] = NT[i]; spB[i] = NB[i] }
-                            this.spN = m
+                            this.occlude(occT, occB)
                         }
                     }
+                    prevDoor = doorAt.length ? doorAt[ci] : undefined
                     dn = df
                     first = false
                     if (sideX < sideY) { sideX += ddx; mapX += stepX; side = 0 }
@@ -1048,6 +1127,83 @@ namespace Render {
             const ts0 = control.micros()
             this.drawSprites()
             this.spriteMs = (control.micros() - ts0) / 1000
+        }
+
+        /** Remove screen rows [occT, occB) from the open ranges of the current column. */
+        protected occlude(occT: number, occB: number) {
+            if (occB <= occT) return
+            const spT = this.spT, spB = this.spB
+            let m = 0
+            const NT = this.tmpT, NB = this.tmpB
+            for (let i = 0; i < this.spN; i++) {
+                const t = spT[i], b = spB[i]
+                if (occB <= t || occT >= b) { NT[m] = t; NB[m] = b; m++; continue }
+                if (occT > t) { NT[m] = t; NB[m] = occT; m++ }
+                if (occB < b) { NT[m] = occB; NB[m] = b; m++ }
+            }
+            for (let i = 0; i < m; i++) { spT[i] = NT[i]; spB[i] = NB[i] }
+            this.spN = m
+        }
+
+        /** The faces of one span on the near side of a cell, hiding what is behind them. */
+        protected drawNearFaces(sp: SolidSpan, texU: number, dn: number, kn: number, pz: number, hor: number, k: number,
+            shade: boolean, x: number, jambDoor: DynamicCell) {
+            const H = this.world.storeyHeight
+            for (const pt of sp.parts) {
+                let y0 = hor - (pt.b - pz) * kn, y1 = hor - (pt.a - pz) * kn
+                y0 = y0 <= 0 ? 0 : y0 >= SH ? SH : (y0 + 0.5) | 0
+                y1 = y1 <= 0 ? 0 : y1 >= SH ? SH : (y1 + 0.5) | 0
+                if (y1 > y0) {
+                    const jt = jambDoor && pt.a >= jambDoor.storey * H - 0.01 && pt.b <= (jambDoor.storey + 1) * H + 0.01 ? jambDoor.jamb : pt.tex
+                    this.paintFace(y0, y1, jt, texU, dn, pz, hor, k, shade, x, pt.a, pt.b, pt.anchor)
+                }
+            }
+            let y0 = sp.b >= Z_INF ? 0 : hor - (sp.b - pz) * kn
+            let y1 = sp.a <= -Z_INF ? SH : hor - (sp.a - pz) * kn
+            y0 = y0 <= 0 ? 0 : y0 >= SH ? SH : (y0 + 0.5) | 0
+            y1 = y1 <= 0 ? 0 : y1 >= SH ? SH : (y1 + 0.5) | 0
+            // only parts were drawn; a span without parts (a plain slab side) still hides what's behind
+            if (sp.parts.length) this.occlude(y0, y1)
+        }
+
+        protected plT: number[] = []
+        protected plOrder: number[] = []
+
+        /** Panels inside a cell (sliding doors, moving push walls), nearest first. */
+        protected drawPlanes(pls: DynPlane[], dn: number, df: number, posX: number, posY: number, rdx: number, rdy: number,
+            pz: number, hor: number, k: number, x: number) {
+            const n = pls.length
+            const T = this.plT, O = this.plOrder
+            let m = 0
+            for (let i = 0; i < n; i++) {
+                const q = pls[i]
+                let t = 0
+                if (q.axis == 0) { if (rdx == 0) continue; t = (q.coord - posX) / rdx }
+                else { if (rdy == 0) continue; t = (q.coord - posY) / rdy }
+                if (t < dn - 0.0001 || t > df + 0.0001 || t <= 0.02) continue
+                // insertion by distance
+                let j = m
+                while (j > 0 && T[j - 1] > t) { T[j] = T[j - 1]; O[j] = O[j - 1]; j-- }
+                T[j] = t; O[j] = i
+                m++
+            }
+            for (let o = 0; o < m && this.spN > 0; o++) {
+                const q = pls[O[o]], t = T[o]
+                const v = q.axis == 0 ? posY + t * rdy : posX + t * rdx
+                if (v < q.lo || v > q.hi) continue
+                let u = v - q.lo
+                if (u < q.gap) continue // slid out of the way
+                u -= q.gap
+                if ((q.axis == 0 && rdx < 0) || (q.axis == 1 && rdy > 0)) u = 1 - u
+                if (u < 0) u = 0
+                const kt = k / t
+                let y0 = hor - (q.z1 - pz) * kt, y1 = hor - (q.z0 - pz) * kt
+                y0 = y0 <= 0 ? 0 : y0 >= SH ? SH : (y0 + 0.5) | 0
+                y1 = y1 <= 0 ? 0 : y1 >= SH ? SH : (y1 + 0.5) | 0
+                if (y1 <= y0) continue
+                this.paintFace(y0, y1, q.tex, u, t, pz, hor, k, q.axis == 1, x, q.z0, q.z1, undefined)
+                this.occlude(y0, y1)
+            }
         }
 
         protected rowOf(y: number): number {
