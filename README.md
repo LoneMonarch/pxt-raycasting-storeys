@@ -58,6 +58,10 @@ Measured in a headless Chrome simulator on a 2-core cloud machine; a normal PC w
 - Turn on fast mode for handhelds. Smaller maps and fewer open views across many cells also help.
 - `Render.raycastingRender.renderMs` shows how long the last frame took to draw.
 
+## Changes in 0.5.1
+- Fixed stairs after 0.5.0: you can walk back down again (the last step off the stairs checked headroom from the wrong height).
+- Floor slabs next to a stairwell are automatically 0 px thick, so the top stair meets the floor above without a hanging lip. A thickness set with **set tile floor thickness** still wins.
+
 ## Changes in 0.5.0
 - Floors of upper storeys have thickness, a darker underside and a textured edge.
 - Fixed flicker: wall textures could jump to the wrong row for a frame where a wall met a storey boundary, and the camera could poke through a ceiling when jumping under it.
