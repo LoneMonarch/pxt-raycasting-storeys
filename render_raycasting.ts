@@ -694,12 +694,17 @@ namespace Render {
                     const top = d.storey * H + d.low + (d.high - d.low) * d.pos()
                     lifts.push(d)
                     tops.push(top)
+                    // headroom above the platform: a lift going up waits rather than squash a rider
+                    let ceil = Z_INF
+                    const spans = W.collAt(d.c, d.r)
+                    if (spans) for (const sp of spans) if (sp.a > top + 0.01) { ceil = sp.a; break }
                     for (const spr of all) {
                         if (!spr || (spr.flags & sprites.Flag.Destroyed)) continue
                         if (Math.floor(spr.x / ts) != d.c || Math.floor(spr.y / ts) != d.r) continue
                         if (Math.abs(this.getBaseZ(spr) - top) > 1) continue
                         riders.push(spr)
                         riderLift.push(lifts.length - 1)
+                        if (d.target > d.open && ceil - top < this.clearanceOf(spr) + 0.5) d.held = true
                     }
                     continue
                 }
