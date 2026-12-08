@@ -174,6 +174,15 @@ Render.setTileFloorHeight(rail, 7)       // low enough to see over, too high to 
 Render.setTileHole(hole)
 Render.setTileUnderside(floorUpper, ceiling)
 Render.setTileUnderside(floorRoof, ceiling)
+// floors have weight: 3 px slabs hanging below each upper floor, with a concrete edge band
+const slabEdge = tex(11, img => {
+    img.drawLine(0, 0, T - 1, 0, 1)
+    for (let x = 0; x < T; x += 5) img.setPixel(x, 2, 12)
+})
+Render.setFloorThickness(3)
+Render.setTileEdge(floorUpper, slabEdge)
+Render.setTileEdge(floorRoof, slabEdge)
+Render.setTileThickness(rail, 2)          // the balcony rail's base is a thinner lip
 Render.setSideShade([0, 13, 12, 2, 14, 4, 8, 6, 12, 8, 12, 12, 15, 14, 15, 15])
 
 // ---------------------------------------------------------------- player

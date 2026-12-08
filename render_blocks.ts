@@ -565,6 +565,62 @@ namespace Render {
     }
 
     /**
+     * Set how thick the floors of upper storeys are. The slab hangs down from the floor
+     * line into the storey below, so floors and stairs stay at the same height but ceilings
+     * get weight. The player needs 12 pixels of headroom, so with the normal storey height
+     * of 16, keep this at 4 or less where the player walks underneath.
+     * @param thickness slab thickness in pixels, 0 for paper-thin floors
+     */
+    //% blockId=rcRender_setFloorThickness
+    //% block="set floor thickness to $thickness"
+    //% thickness.min=0 thickness.max=15 thickness.defl=3
+    //% group="Storeys"
+    //% weight=92
+    //% help=github:pxt-raycasting/docs/set-floor-thickness
+    export function setFloorThickness(thickness: number) {
+        raycastingRender.world.slabThickness = thickness
+        raycastingRender.world.dirty = true
+    }
+
+    /**
+     * Give every tile that looks like this one its own floor thickness, instead of the
+     * one set with "set floor thickness". Use it for thin catwalks or heavy concrete.
+     * @param tile the floor tile
+     * @param thickness slab thickness in pixels
+     */
+    //% blockId=rcRender_setTileThickness
+    //% block="set tile $tile floor thickness to $thickness"
+    //% tile.shadow=tileset_tile_picker
+    //% tile.decompileIndirectFixedInstances=true
+    //% thickness.min=0 thickness.max=15 thickness.defl=1
+    //% group="Storeys"
+    //% weight=91
+    //% help=github:pxt-raycasting/docs/set-tile-thickness
+    export function setTileThickness(tile: Image, thickness: number) {
+        raycastingRender.world.getProps(tile, true).thickness = thickness
+        raycastingRender.world.dirty = true
+    }
+
+    /**
+     * Choose the image drawn on the side of a floor slab, the band you see at the edge
+     * of a balcony or around a hole. Without this, the underside image is used.
+     * @param tile the floor tile
+     * @param edge the image for the slab's side
+     */
+    //% blockId=rcRender_setTileEdge
+    //% block="set tile $tile edge to $edge"
+    //% tile.shadow=tileset_tile_picker
+    //% tile.decompileIndirectFixedInstances=true
+    //% edge.shadow=tileset_tile_picker
+    //% group="Storeys"
+    //% weight=91
+    //% help=github:pxt-raycasting/docs/set-tile-edge
+    export function setTileEdge(tile: Image, edge: Image) {
+        raycastingRender.world.getProps(tile, true).edge = edge
+        raycastingRender.world.dirty = true
+    }
+
+    /**
      * Put a sprite on a storey, standing on the floor there.
      * New sprites start at the same height as "myself", so call this for sprites
      * that should start on another storey.
@@ -666,6 +722,23 @@ namespace Render {
     export function setSideShade(colours: number[]) {
         raycastingRender.sideShade = colours && colours.length >= 16 ? colours : undefined
         raycastingRender.resetShade()
+    }
+
+    /**
+     * Darken the undersides and edges of floor slabs so ceilings look heavy.
+     * Give a list of 16 colours: entry n is the colour used instead of colour n.
+     * An empty list turns it off.
+     */
+    //% blockId=rcRender_setUndersideShade
+    //% block="set underside shading colours $colours"
+    //% group="Storeys"
+    //% weight=69
+    //% advanced=true
+    export function setUndersideShade(colours: number[]) {
+        Render.undersideShade = colours && colours.length >= 16 ? colours : undefined
+        Render.clearDarkTextures()
+        raycastingRender.resetShade()
+        raycastingRender.world.dirty = true
     }
 
     /**

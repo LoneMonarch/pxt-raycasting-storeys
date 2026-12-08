@@ -19,6 +19,7 @@ The included `main.ts` is a test game called *Facility*. It has three storeys: a
 - **Stairs:** give 3 different tiles floor heights of 4, 8 and 12 with **set tile floor height**, and put them in a row. Put holes on the storey above them. The step after the top stair is a floor tile on the next storey.
 - **Low blocks** (crates, railings, parapets): give a tile a floor height above the max step height (6). You can see over it but you can't walk onto it.
 - **Ceilings:** a floor tile's underside is the ceiling of the room below it. Choose its image with **set tile underside**.
+- **Thick floors:** upper-storey floors are solid slabs (3 px by default) that hang down into the storey below, so balcony edges and atrium openings show a real slab edge. Set the thickness with **set floor thickness** or per tile with **set tile floor thickness**, and the edge image with **set tile edge**. Undersides and edges are drawn darker (**set underside shading colours** changes or turns this off).
 - The **set ceiling as [tilemap]** block from the original extension still works. It puts a roof over the top storey; without it you see the sky (the scene background).
 
 ## New blocks (3D Render → Storeys)
@@ -28,6 +29,9 @@ The included `main.ts` is a test game called *Facility*. It has three storeys: a
 | set tile `t` floor height to `h` | `Render.setTileFloorHeight(assets.tile\`step1\`, 4)` |
 | set tile `t` as hole | `Render.setTileHole(assets.tile\`hole\`)` |
 | set tile `t` underside to `img` | `Render.setTileUnderside(assets.tile\`carpet\`, assets.tile\`ceiling\`)` |
+| set floor thickness to `n` | `Render.setFloorThickness(3)` |
+| set tile `t` floor thickness to `n` | `Render.setTileThickness(assets.tile\`catwalk\`, 1)` |
+| set tile `t` edge to `img` | `Render.setTileEdge(assets.tile\`carpet\`, assets.tile\`concrete\`)` |
 | put `sprite` on storey `n` | `Render.setSpriteStorey(guard, 1)` |
 | storey of `sprite` | `Render.getSpriteStorey(mySprite)` |
 | floor height under `sprite` | `Render.getSpriteFloorZ(mySprite)` |
@@ -36,6 +40,7 @@ The included `main.ts` is a test game called *Facility*. It has three storeys: a
 | refresh storeys | `Render.refreshStoreys()` |
 | set fast mode | `Render.setFastMode(true)` |
 | set side shading colours | `Render.setSideShade([...16 colours])` |
+| set underside shading colours | `Render.setUndersideShade([...16 colours])` |
 | set/get attribute: pitch, eye height, max step height | `Render.setAttribute(Render.attribute.pitch, 20)` |
 
 ## How sprites and collision behave
@@ -52,6 +57,11 @@ Measured in a headless Chrome simulator on a 2-core cloud machine; a normal PC w
 - The original single-storey extension takes about 10 ms, but it has no ceilings or storeys.
 - Turn on fast mode for handhelds. Smaller maps and fewer open views across many cells also help.
 - `Render.raycastingRender.renderMs` shows how long the last frame took to draw.
+
+## Changes in 0.5.0
+- Floors of upper storeys have thickness, a darker underside and a textured edge.
+- Fixed flicker: wall textures could jump to the wrong row for a frame where a wall met a storey boundary, and the camera could poke through a ceiling when jumping under it.
+- Fixed getting stuck after falling next to stairs or a crate: you can no longer drift over a ledge while falling, and a sprite that does end up inside a ledge is pushed out.
 
 ## Also fixed from the Code Zone fork
 - The **set/get Sprite Z attribute** blocks are no longer 256× off (the upstream fix had been undone).
