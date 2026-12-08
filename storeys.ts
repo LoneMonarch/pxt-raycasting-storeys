@@ -19,12 +19,18 @@ namespace Render {
         floorHeight = 0
         hole = false
         underside: Image = undefined
+        /** slab thickness below the floor line; undefined = the world's slabThickness */
+        thickness: number = undefined
+        /** texture for the exposed side band of the slab (balconies, holes) */
+        edge: Image = undefined
         constructor(public tile: Image) { }
     }
 
     /** One textured vertical piece of a solid span, used for wall faces. */
     export class SpanPart {
         cols: Buffer[]
+        /** draw darkened (slab edges) */
+        shade = false
         constructor(public a: number, public b: number, public tex: Image) {
             this.cols = textureColumns(tex)
         }
@@ -48,6 +54,31 @@ namespace Render {
         return cols
     }
 
+    /**
+     * Colour remap (16 entries) for slab undersides and edges, so floors above read as heavy.
+     * Default darkens each colour one step; undefined turns it off.
+     */
+    export let undersideShade: number[] = [0, 13, 14, 2, 14, 4, 8, 6, 12, 8, 12, 10, 15, 14, 15, 15]
+    const darkSrc: Image[] = []
+    const darkImg: Image[] = []
+    export function darkTexture(img: Image): Image {
+        const sh = undersideShade
+        if (!img || !sh || sh.length < 16) return img
+        const i = darkSrc.indexOf(img)
+        if (i >= 0) return darkImg[i]
+        const out = img.clone()
+        for (let y = 0; y < img.height; y++)
+            for (let x = 0; x < img.width; x++)
+                out.setPixel(x, y, sh[img.getPixel(x, y)])
+        darkSrc.push(img)
+        darkImg.push(out)
+        return out
+    }
+    export function clearDarkTextures() {
+        darkSrc.length = 0
+        darkImg.length = 0
+    }
+
     /** A merged solid span [a, b] in one map cell's column. */
     export class SolidSpan {
         parts: SpanPart[]
@@ -58,7 +89,7 @@ namespace Render {
         }
         prepare() {
             this.topCols = textureColumns(this.top)
-            this.bottomCols = textureColumns(this.bottom)
+            this.bottomCols = textureColumns(darkTexture(this.bottom))
         }
     }
 
@@ -71,6 +102,8 @@ namespace Render {
         rows = 0
         tileSize = 16
         storeyHeight = 16
+        /** default thickness of upper-storey floor slabs, hanging down into the storey below */
+        slabThickness = 3
         dirty = true
 
         constructor() { }
@@ -172,9 +205,20 @@ namespace Render {
                     if (h > H) h = H
                     if (h < 0) h = 0
                     const under = (p && p.underside) ? p.underside : img
-                    const a = s == 0 ? -Z_INF : baseZ
+                    let thick = 0
+                    if (s > 0) {
+                        thick = (p && p.thickness !== undefined) ? p.thickness : this.slabThickness
+                        if (thick > H - 1) thick = H - 1
+                        if (thick < 0) thick = 0
+                    }
+                    const a = s == 0 ? -Z_INF : baseZ - thick
                     const sp = new SolidSpan(a, baseZ + h, img, under)
-                    sp.parts.push(new SpanPart(baseZ, baseZ + h, img))
+                    if (thick > 0) {
+                        const edgePart = new SpanPart(baseZ - thick, baseZ, darkTexture((p && p.edge) ? p.edge : under))
+                        edgePart.shade = true
+                        sp.parts.push(edgePart)
+                    }
+                    if (h > 0) sp.parts.push(new SpanPart(baseZ, baseZ + h, img))
                     raw.push(sp)
                 }
             }
@@ -192,8 +236,16 @@ namespace Render {
             for (const sp of raw) {
                 const last = out.length ? out[out.length - 1] : undefined
                 if (last && sp.a <= last.b + 0.001) {
+                    const prevB = last.b
                     if (sp.b > last.b) { last.b = sp.b; last.top = sp.top }
-                    for (const pt of sp.parts) last.parts.push(pt)
+                    for (const pt of sp.parts) {
+                        // a slab edge hanging over a wall below only shows above that wall
+                        if (pt.shade && pt.a < prevB) {
+                            if (pt.b <= prevB) continue
+                            pt.a = prevB
+                        }
+                        last.parts.push(pt)
+                    }
                 } else {
                     out.push(sp)
                 }

@@ -607,6 +607,48 @@ namespace Render {
             return true
         }
 
+        /** How deep (overlap area) a sprite at x, y, height z sits inside cells it can't be in. */
+        protected penetration(spr: Sprite, x: number, y: number, z: number): number {
+            const ts = this.tilemapScaleSize
+            const r = this.radiusOf(spr)
+            const clear = this.clearanceOf(spr)
+            const c0 = Math.floor((x - r) / ts), c1 = Math.floor((x + r - 0.01) / ts)
+            const r0 = Math.floor((y - r) / ts), r1 = Math.floor((y + r - 0.01) / ts)
+            let sum = 0
+            for (let c = c0; c <= c1; c++)
+                for (let rr = r0; rr <= r1; rr++)
+                    if (this.world.floorAt(c, rr, z, clear, this.maxStep) == Z_BLOCKED) {
+                        const ox = Math.min(x + r, (c + 1) * ts) - Math.max(x - r, c * ts)
+                        const oy = Math.min(y + r, (rr + 1) * ts) - Math.max(y - r, rr * ts)
+                        if (ox > 0 && oy > 0) sum += ox * oy
+                    }
+            return sum
+        }
+
+        /** Push a sprite out of cells it can't be in at height z (e.g. after landing beside a crate). */
+        protected pushOut(spr: Sprite, z: number) {
+            const ts = this.tilemapScaleSize
+            const r = this.radiusOf(spr)
+            const clear = this.clearanceOf(spr)
+            for (let iter = 0; iter < 3; iter++) {
+                const x = spr.x, y = spr.y
+                const c0 = Math.floor((x - r) / ts), c1 = Math.floor((x + r - 0.01) / ts)
+                const r0 = Math.floor((y - r) / ts), r1 = Math.floor((y + r - 0.01) / ts)
+                let found = false
+                for (let c = c0; c <= c1 && !found; c++)
+                    for (let rr = r0; rr <= r1 && !found; rr++) {
+                        if (this.world.floorAt(c, rr, z, clear, this.maxStep) != Z_BLOCKED) continue
+                        const ox = Math.min(x + r, (c + 1) * ts) - Math.max(x - r, c * ts)
+                        const oy = Math.min(y + r, (rr + 1) * ts) - Math.max(y - r, rr * ts)
+                        if (ox <= 0 || oy <= 0) continue
+                        found = true
+                        if (ox <= oy) spr.x += (x < (c + 0.5) * ts ? -ox : ox) + (x < (c + 0.5) * ts ? -0.01 : 0.01)
+                        else spr.y += (y < (rr + 0.5) * ts ? -oy : oy) + (y < (rr + 0.5) * ts ? -0.01 : 0.01)
+                    }
+                if (!found) return
+            }
+        }
+
         /** Runs every frame after physics: height-aware wall collision, stairs and falling. */
         resolveAll() {
             this.syncWorldScale()
@@ -629,9 +671,24 @@ namespace Render {
             let z = this.getBaseZ(spr)
             const ox = this.lastX[id], oy = this.lastY[id]
             let nx = spr.x, ny = spr.y
-            if (!this.noClip[id] && (nx != ox || ny != oy) && !this.canBeAt(spr, nx, ny, z)) {
-                const okX = this.canBeAt(spr, nx, oy, z)
-                const okY = this.canBeAt(spr, ox, ny, z)
+            const ts0 = this.tilemapScaleSize
+            const clear0 = this.clearanceOf(spr)
+            // in the air: also check where we will land, so we can't drift over a ledge
+            // that turns into a wall once we're down (that used to trap you beside crates and stairs)
+            const ok = (x: number, y: number) => {
+                if (!this.canBeAt(spr, x, y, z)) return false
+                const land = this.world.floorAt(Math.floor(x / ts0), Math.floor(y / ts0), z, clear0, this.maxStep)
+                if (land != Z_BLOCKED && land > -Z_INF && land < z - 0.5) return this.canBeAt(spr, x, y, land)
+                return true
+            }
+            // already wedged where we stand? allow any move that gets us less stuck
+            const escaping = () => {
+                const pOld = this.penetration(spr, ox, oy, z)
+                return pOld > 0 && this.penetration(spr, nx, ny, z) < pOld
+            }
+            if (!this.noClip[id] && (nx != ox || ny != oy) && !ok(nx, ny) && !escaping()) {
+                const okX = ok(nx, oy)
+                const okY = ok(ox, ny)
                 if (okX) ny = oy
                 else if (okY) nx = ox
                 else { nx = ox; ny = oy }
@@ -660,6 +717,8 @@ namespace Render {
                 }
             }
             if (z < -this.world.storeyHeight * 4) z = -this.world.storeyHeight * 4
+            if (!this.noClip[id] && !(spr.flags & sprites.Flag.DestroyOnWall) && !this.canBeAt(spr, spr.x, spr.y, z))
+                this.pushOut(spr, z)
             this.baseZ[id] = z
             this.lastX[id] = spr.x
             this.lastY[id] = spr.y
@@ -676,7 +735,20 @@ namespace Render {
         }
 
         eyeZ(): number {
-            return this.spriteBottomZ(this.sprSelf) + this.eyeHeight + this.cameraOffsetZ_fpx / fpx_scale
+            let pz = this.spriteBottomZ(this.sprSelf) + this.eyeHeight + this.cameraOffsetZ_fpx / fpx_scale
+            // keep the eye under the ceiling: an eye inside a slab sees surfaces pop in and out
+            const ts = this.tilemapScaleSize
+            const spans = this.world.spansAt(Math.floor(this.sprSelf.x / ts), Math.floor(this.sprSelf.y / ts))
+            if (spans) {
+                const base = this.getBaseZ(this.sprSelf)
+                for (const sp of spans) {
+                    if (sp.a > base + 0.01) {
+                        if (pz > sp.a - 1) pz = sp.a - 1
+                        break
+                    }
+                }
+            }
+            return pz
         }
 
         //////////////////////////// rendering ////////////////////////////
@@ -742,7 +814,7 @@ namespace Render {
         }
 
         // Queue a vertical wall face between rows y0..y1, clipped to the open ranges of the column.
-        protected paintFace(y0: number, y1: number, tex: Image, texU: number, d: number, pz: number, hor: number, k: number, shade: boolean, x: number) {
+        protected paintFace(y0: number, y1: number, tex: Image, texU: number, d: number, pz: number, hor: number, k: number, shade: boolean, x: number, partA: number, partB: number) {
             const H = this.world.storeyHeight
             const th = tex.height
             let tx = (texU * tex.width) | 0
@@ -755,16 +827,22 @@ namespace Render {
                 const b = y1 < this.spB[i] ? y1 : this.spB[i]
                 if (b <= a) continue
                 this.addSeg(x, a, b, dq, 0)
-                // texture row at the top of this piece (each storey band starts at row 0)
-                const zTop = pz - (a - hor) * d / k
-                let tv = (-zTop * th / H) % th
-                if (tv < 0) tv += th
-                if (tv > th - 0.01) tv = 0
+                // texture row at the top of this piece, measured down from the top of the storey band
+                // the part sits in (each band starts at row 0). Clamp to the part, because a rounded
+                // screen row can land a fraction outside it and used to wrap to the wrong texture row.
+                let zTop = pz - (a - hor) * d / k
+                if (zTop > partB) zTop = partB
+                if (zTop < partA) zTop = partA
+                const bandTop = Math.ceil(partB / H - 0.001) * H
+                let tv = (bandTop - zTop) * th / H
+                if (tv < 0) tv = 0
+                if (tv > th - 0.001) tv = th - 0.001
                 let sh = (b - a) * dtv
                 if (tv + sh > th) sh = th - tv
                 const sy = Math.floor(tv)
                 let shi = Math.round(tv + sh) - sy
                 if (shi < 1) shi = 1
+                if (sy + shi > th) shi = th - sy
                 this.queueBlit(img, a, b - a, tx, sy, shi)
             }
         }
@@ -909,7 +987,7 @@ namespace Render {
                                     let y0 = hor - (pt.b - pz) * kn, y1 = hor - (pt.a - pz) * kn
                                     y0 = y0 <= 0 ? 0 : y0 >= SH ? SH : (y0 + 0.5) | 0
                                     y1 = y1 <= 0 ? 0 : y1 >= SH ? SH : (y1 + 0.5) | 0
-                                    if (y1 > y0) this.paintFace(y0, y1, pt.tex, texU, dn, pz, hor, k, side == 1, x)
+                                    if (y1 > y0) this.paintFace(y0, y1, pt.tex, texU, dn, pz, hor, k, side == 1, x, pt.a, pt.b)
                                 }
                             }
                             if (sp.b < pz && !aInf && sp.topCols || (aInf && sp.b < pz && sp.topCols)) {

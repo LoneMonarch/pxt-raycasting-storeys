@@ -1,6 +1,6 @@
 {
     "name": "pxt-raycasting-storeys",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "description": "Raycasting 3D render with stacked storeys, stairs, holes and per-tile floor heights. Fork of The-Code-Zone/Raycasting-pxt-extension.",
     "dependencies": {
         "device": "*"
@@ -37,6 +37,9 @@
         "docs/set-tile-floor-height.md",
         "docs/set-tile-hole.md",
         "docs/set-tile-underside.md",
+        "docs/set-floor-thickness.md",
+        "docs/set-tile-thickness.md",
+        "docs/set-tile-edge.md",
         "docs/set-sprite-storey.md",
         "docs/get-sprite-storey.md",
         "docs/get-sprite-floor-z.md",
