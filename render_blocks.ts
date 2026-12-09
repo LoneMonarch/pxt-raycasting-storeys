@@ -776,6 +776,7 @@ namespace Render {
     /**
      * Slide the wall tile at a location along the floor, like a secret wall.
      * It stops early at another wall. It becomes an ordinary wall where it stops.
+     * Nothing happens if it can't move (use "can push wall" to check first).
      */
     //% blockId=rcRender_pushWall
     //% block="push wall at $location=mapgettile on storey $storey $direction by $tiles tiles||seconds per tile $seconds"
@@ -785,10 +786,25 @@ namespace Render {
     //% group="Doors and lifts"
     //% weight=56
     //% help=github:pxt-raycasting/docs/push-wall
-    export function pushWall(location: tiles.Location, storey: number, direction: WallDirection, tiles: number, seconds?: number): boolean {
-        if (!location) return false
+    export function pushWall(location: tiles.Location, storey: number, direction: WallDirection, tiles: number, seconds?: number) {
+        if (!location) return
         if (seconds === undefined) seconds = 0.5
-        return raycastingRender.world.pushWall(storey | 0, location.column, location.row, direction, Math.max(1, tiles | 0), Math.max(0, seconds))
+        raycastingRender.world.pushWall(storey | 0, location.column, location.row, direction, Math.max(1, tiles | 0), Math.max(0, seconds))
+    }
+
+    /**
+     * Could the wall tile at a location slide at least one tile in a direction right now?
+     * False if it isn't a wall, is already moving, or the next tile isn't free floor.
+     */
+    //% blockId=rcRender_canPushWall
+    //% block="can push wall at $location=mapgettile on storey $storey $direction"
+    //% storey.min=0 storey.max=7 storey.defl=0
+    //% group="Doors and lifts"
+    //% weight=55
+    //% help=github:pxt-raycasting/docs/can-push-wall
+    export function canPushWall(location: tiles.Location, storey: number, direction: WallDirection): boolean {
+        if (!location) return false
+        return raycastingRender.world.pushDistance(storey | 0, location.column, location.row, direction, 1) > 0
     }
 
     /**
@@ -802,7 +818,7 @@ namespace Render {
     //% low.defl=0 high.defl=16
     //% seconds.defl=2
     //% group="Doors and lifts"
-    //% weight=55
+    //% weight=54
     //% help=github:pxt-raycasting/docs/make-lift
     export function makeLift(location: tiles.Location, storey: number, low: number, high: number, seconds?: number) {
         if (!location) return
@@ -817,7 +833,7 @@ namespace Render {
     //% block="move lift at $location=mapgettile on storey $storey $position"
     //% storey.min=0 storey.max=7 storey.defl=0
     //% group="Doors and lifts"
-    //% weight=54
+    //% weight=53
     //% help=github:pxt-raycasting/docs/move-lift
     export function moveLift(location: tiles.Location, storey: number, position: LiftPosition) {
         if (!location) return
@@ -832,7 +848,7 @@ namespace Render {
     //% block="lift at $location=mapgettile on storey $storey is up"
     //% storey.min=0 storey.max=7 storey.defl=0
     //% group="Doors and lifts"
-    //% weight=53
+    //% weight=52
     //% help=github:pxt-raycasting/docs/is-lift-up
     export function isLiftUp(location: tiles.Location, storey: number): boolean {
         if (!location) return false

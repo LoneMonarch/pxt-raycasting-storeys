@@ -468,16 +468,14 @@ namespace Render {
         }
 
         /**
-         * Slide a wall tile up to `cells` tiles in a direction (a secret wall). It stops early at a
-         * wall or the map edge. Returns false if it can't move at all.
+         * How many tiles (0..cells) the wall at (c, r) could slide in a direction right now:
+         * 0 if it isn't a plain wall tile or the next tile is blocked.
          */
-        pushWall(storey: number, c: number, r: number, dir: WallDirection, cells: number, duration: number): boolean {
+        pushDistance(storey: number, c: number, r: number, dir: WallDirection, cells: number): number {
             this.ensure()
             const m = this.storeys[storey]
-            if (!m || !this.inMap(c, r) || !m.isWall(c, r) || this.findDynamic(storey, c, r)) return false
-            const t = m.getTile(c, r)
-            const img = m.getTileImage(t)
-            if (!img) return false
+            if (!m || !this.inMap(c, r) || !m.isWall(c, r) || this.findDynamic(storey, c, r)) return 0
+            if (!m.getTileImage(m.getTile(c, r))) return 0
             const dx = dir == WallDirection.East ? 1 : dir == WallDirection.West ? -1 : 0
             const dy = dir == WallDirection.South ? 1 : dir == WallDirection.North ? -1 : 0
             let dist = 0
@@ -486,7 +484,21 @@ namespace Render {
                 if (!this.isFloorCell(storey, nc, nr) || this.findDynamic(storey, nc, nr)) break
                 dist = i
             }
+            return dist
+        }
+
+        /**
+         * Slide a wall tile up to `cells` tiles in a direction (a secret wall). It stops early at a
+         * wall or the map edge. Returns false if it can't move at all.
+         */
+        pushWall(storey: number, c: number, r: number, dir: WallDirection, cells: number, duration: number): boolean {
+            const dist = this.pushDistance(storey, c, r, dir, cells)
             if (dist == 0) return false
+            const m = this.storeys[storey]
+            const t = m.getTile(c, r)
+            const img = m.getTileImage(t)
+            const dx = dir == WallDirection.East ? 1 : dir == WallDirection.West ? -1 : 0
+            const dy = dir == WallDirection.South ? 1 : dir == WallDirection.North ? -1 : 0
             const d = new DynamicCell()
             d.kind = DYN_PUSHWALL
             d.storey = storey; d.c = c; d.r = r

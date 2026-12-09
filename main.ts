@@ -354,8 +354,11 @@ game.onUpdate(function () {
         if (near != Render.isDoorOpen(d, 0)) Render.setDoorOpen(d, 0, near)
     }
     if (!secretFound && storey == 0 && col == secretWall.column - 1 && row == secretWall.row) {
-        secretFound = Render.pushWall(secretWall, 0, Render.WallDirection.East, 2, 0.6)
-        if (secretFound) music.magicWand.play()
+        if (Render.canPushWall(secretWall, 0, Render.WallDirection.East)) {
+            Render.pushWall(secretWall, 0, Render.WallDirection.East, 2, 0.6)
+            music.magicWand.play()
+            secretFound = true
+        }
     }
     if ((col != lastCol || row != lastRow) && col == liftSpot.column && row == liftSpot.row) {
         Render.moveLift(liftSpot, 0, Render.isLiftUp(liftSpot, 0) ? Render.LiftPosition.Down : Render.LiftPosition.Up)
