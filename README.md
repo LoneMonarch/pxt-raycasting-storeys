@@ -51,6 +51,8 @@ The included `main.ts` is a test game called *Facility*. It has three storeys: a
 | make lift at `loc` on storey `n` from height `a` to `b` | `Render.makeLift(loc, 0, 0, 16, 2)` |
 | move lift at `loc` on storey `n` up/down | `Render.moveLift(loc, 0, Render.LiftPosition.Up)` |
 | lift at `loc` on storey `n` is up | `Render.isLiftUp(loc, 0)` |
+| set motion of door or lift at `loc` on storey `n` to `easing` | `Render.setMotionEasing(loc, 0, Render.Easing.Smooth)` |
+| ease `progress` with `easing` | `Render.ease(0.5, Render.Easing.Bounce)` |
 | set/get attribute: pitch, eye height, max step height | `Render.setAttribute(Render.attribute.pitch, 20)` |
 
 ## How sprites and collision behave
@@ -67,6 +69,11 @@ Measured in a headless Chrome simulator on a 2-core cloud machine; a normal PC w
 - The original single-storey extension takes about 10 ms, but it has no ceilings or storeys.
 - Turn on fast mode for handhelds. Smaller maps and fewer open views across many cells also help.
 - `Render.raycastingRender.renderMs` shows how long the last frame took to draw.
+
+## Changes in 0.6.2
+- Easing: **set motion of door or lift** makes doors, secret walls and lifts move smoothly, speed up, slow down or bounce instead of at a steady speed. Turning back half way doesn't jump.
+- **ease** shapes any 0 to 1 value with the same curves, for your own animations.
+- The Facility test game's lift moves smoothly, the vault door bounces as it closes and opens, and the secret wall slows into place.
 
 ## Changes in 0.6.1
 - **push wall** is now a normal step block you can snap into a sequence (it was a true/false value, so it only fitted inside an "if"). The new **can push wall** block checks whether a wall could move. In JavaScript, `Render.pushWall` no longer returns a value; use `Render.canPushWall` instead.

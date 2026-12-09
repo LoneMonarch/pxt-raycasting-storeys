@@ -37,6 +37,40 @@ namespace Render {
         Down = 0
     }
 
+    export enum Easing {
+        //% block="linear"
+        Linear = 0,
+        //% block="smooth"
+        Smooth = 1,
+        //% block="speed up"
+        EaseIn = 2,
+        //% block="slow down"
+        EaseOut = 3,
+        //% block="bounce"
+        Bounce = 4
+    }
+
+    /** Shape a 0..1 progress value with an easing curve. Always 0 at 0 and 1 at 1. */
+    export function easeValue(easing: Easing, t: number): number {
+        if (t <= 0) return 0
+        if (t >= 1) return 1
+        switch (easing) {
+            case Easing.Smooth: return t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t)
+            case Easing.EaseIn: return t * t
+            case Easing.EaseOut: return 1 - (1 - t) * (1 - t)
+            case Easing.Bounce: {
+                // the classic "bounce out": lands, then two smaller hops
+                const n = 7.5625, k = 2.75
+                if (t < 1 / k) return n * t * t
+                if (t < 2 / k) { t -= 1.5 / k; return n * t * t + 0.75 }
+                if (t < 2.5 / k) { t -= 2.25 / k; return n * t * t + 0.9375 }
+                t -= 2.625 / k
+                return n * t * t + 0.984375
+            }
+            default: return t
+        }
+    }
+
     export const DYN_DOOR = 1
     export const DYN_PUSHWALL = 2
     export const DYN_LIFT = 3
@@ -56,8 +90,12 @@ namespace Render {
         duration = 1
         /** held still (something is in the way) */
         held = false
-        /** shaping of the motion: maps 0..1 progress to 0..1 position; undefined = linear */
-        easing: (t: number) => number = undefined
+        /** shaping of each move (from wherever it was to its target) */
+        easing = Easing.Linear
+        // the current move: where it started (raw progress and shaped position) and where it goes
+        segOpen = 0
+        segPos = 0
+        segTarget = 0
         tex: Image = undefined
         jamb: Image = undefined
         floorImg: Image = undefined
@@ -72,10 +110,24 @@ namespace Render {
         dy = 0
         dist = 0
         constructor() { }
+        /**
+         * Shaped position 0..1. Each move is eased on its own, from the position it started at
+         * to its target, so reversing half way doesn't jump.
+         */
         pos(): number {
-            const t = this.open
-            if (!this.easing || t <= 0 || t >= 1) return t
-            return this.easing(t)
+            if (this.easing == Easing.Linear) return this.open
+            const span = this.segTarget - this.segOpen
+            if (span == 0) return this.open
+            const s = (this.open - this.segOpen) / span
+            if (s >= 1) return this.segTarget
+            return this.segPos + (this.segTarget - this.segPos) * easeValue(this.easing, s)
+        }
+        /** Start a new eased move if the target changed. */
+        syncMove() {
+            if (this.target == this.segTarget) return
+            this.segPos = this.pos()
+            this.segOpen = this.open
+            this.segTarget = this.target
         }
         moving(): boolean {
             return this.open != this.target && !this.held
