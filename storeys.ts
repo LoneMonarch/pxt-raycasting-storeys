@@ -526,6 +526,7 @@ namespace Render {
             let changed = false
             const arrived: DynamicCell[] = []
             for (const d of this.dynamics) {
+                d.syncMove()
                 if (!d.moving()) continue
                 const st = d.duration > 0 ? dt / d.duration : 1
                 d.open = d.open < d.target ? Math.min(d.target, d.open + st) : Math.max(d.target, d.open - st)

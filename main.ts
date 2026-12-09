@@ -193,9 +193,11 @@ const officeDoor = tiles.getTileLocation(10, 5)   // slides open into the north-
 const vaultDoor = tiles.getTileLocation(4, 11)    // sinks into the floor, south-west room
 Render.makeDoor(officeDoor, 0, Render.DoorStyle.Slide, 0.5)
 Render.makeDoor(vaultDoor, 0, Render.DoorStyle.Sink, 0.8)
+Render.setMotionEasing(vaultDoor, 0, Render.Easing.Bounce)
 const secretWall = tiles.getTileLocation(7, 2)    // walk up to it from the west and it slides away
 const liftSpot = tiles.getTileLocation(13, 8)     // ground floor up to floor 1 (hole above)
 Render.makeLift(liftSpot, 0, 0, 16, 2)
+Render.setMotionEasing(liftSpot, 0, Render.Easing.Smooth)
 
 // ---------------------------------------------------------------- player
 const me = Render.getRenderSpriteVariable()
@@ -356,6 +358,7 @@ game.onUpdate(function () {
     if (!secretFound && storey == 0 && col == secretWall.column - 1 && row == secretWall.row) {
         if (Render.canPushWall(secretWall, 0, Render.WallDirection.East)) {
             Render.pushWall(secretWall, 0, Render.WallDirection.East, 2, 0.6)
+            Render.setMotionEasing(secretWall, 0, Render.Easing.EaseOut)
             music.magicWand.play()
             secretFound = true
         }

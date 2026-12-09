@@ -857,6 +857,36 @@ namespace Render {
     }
 
     /**
+     * Choose how a door, secret wall or lift moves: at a steady speed, smoothly,
+     * speeding up, slowing down, or bouncing at the end. It applies from its next move.
+     */
+    //% blockId=rcRender_setMotionEasing
+    //% block="set motion of door or lift at $location=mapgettile on storey $storey to $easing"
+    //% storey.min=0 storey.max=7 storey.defl=0
+    //% group="Doors and lifts"
+    //% weight=51
+    //% help=github:pxt-raycasting/docs/set-motion-easing
+    export function setMotionEasing(location: tiles.Location, storey: number, easing: Easing) {
+        if (!location) return
+        const d = raycastingRender.world.findDynamic(storey | 0, location.column, location.row)
+        if (d) d.easing = easing
+    }
+
+    /**
+     * Shape a progress value from 0 to 1 with an easing curve, for your own animations.
+     * The result is 0 at 0 and 1 at 1.
+     */
+    //% blockId=rcRender_ease
+    //% block="ease $progress with $easing"
+    //% progress.defl=0.5
+    //% group="Doors and lifts"
+    //% weight=50
+    //% help=github:pxt-raycasting/docs/ease
+    export function ease(progress: number, easing: Easing): number {
+        return easeValue(easing, progress)
+    }
+
+    /**
      * Darken faces seen from one side, to make corners easier to see.
      * Give a list of 16 colours: entry n is the colour used instead of colour n.
      */
