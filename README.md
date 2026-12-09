@@ -47,6 +47,7 @@ The included `main.ts` is a test game called *Facility*. It has three storeys: a
 | door at `loc` on storey `n` is open | `Render.isDoorOpen(loc, 0)` |
 | set door frame texture `img` | `Render.setDoorFrame(assets.tile\`frame\`)` |
 | push wall at `loc` on storey `n` `direction` by `tiles` | `Render.pushWall(loc, 0, Render.WallDirection.East, 2)` |
+| can push wall at `loc` on storey `n` `direction` | `Render.canPushWall(loc, 0, Render.WallDirection.East)` |
 | make lift at `loc` on storey `n` from height `a` to `b` | `Render.makeLift(loc, 0, 0, 16, 2)` |
 | move lift at `loc` on storey `n` up/down | `Render.moveLift(loc, 0, Render.LiftPosition.Up)` |
 | lift at `loc` on storey `n` is up | `Render.isLiftUp(loc, 0)` |
@@ -66,6 +67,9 @@ Measured in a headless Chrome simulator on a 2-core cloud machine; a normal PC w
 - The original single-storey extension takes about 10 ms, but it has no ceilings or storeys.
 - Turn on fast mode for handhelds. Smaller maps and fewer open views across many cells also help.
 - `Render.raycastingRender.renderMs` shows how long the last frame took to draw.
+
+## Changes in 0.6.1
+- **push wall** is now a normal step block you can snap into a sequence (it was a true/false value, so it only fitted inside an "if"). The new **can push wall** block checks whether a wall could move. In JavaScript, `Render.pushWall` no longer returns a value; use `Render.canPushWall` instead.
 
 ## Changes in 0.6.0
 - Doors: **make door** turns a wall tile into a door that slides sideways (with a door frame on the walls beside it), rises into the ceiling or sinks into the floor. Doors don't close on a sprite standing in the doorway.
